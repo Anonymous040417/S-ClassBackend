@@ -14,7 +14,7 @@ export const getAllBookings = async (c: Context) => {
     if (bookings.length === 0) {
       return c.json({ error: 'Bookings Not Found' }, 404)
     }
-    return c.json({ message: bookings }, 200)
+    return c.json( bookings, 200)
   } catch (error) {
     console.log({ error: 'Error Fetching Bookings' })
     return c.json({ error: "Couldn't Fetch Bookings" }, 500)
@@ -28,7 +28,7 @@ export const getBookingById = async (c: Context) => {
     if (booking === null) {
       return c.json({ error: 'Invalid booking ID' }, 404)
     }
-    return c.json({ message: booking }, 200)
+    return c.json(booking)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not fetch booking' }, 500)
@@ -42,7 +42,7 @@ export const getUserBookings = async (c: Context) => {
     if (bookings.length === 0) {
       return c.json({ error: 'No bookings found for this user' }, 404)
     }
-    return c.json({ message: bookings }, 200)
+    return c.json(bookings , 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not fetch user bookings' }, 500)

@@ -14,7 +14,7 @@ export const getAllPayments = async (c: Context) => {
     if (payments.length === 0) {
       return c.json({ error: 'Payments Not Found' }, 404)
     }
-    return c.json({ message: payments }, 200)
+    return c.json( payments , 200)
   } catch (error) {
     console.log({ error: 'Error Fetching Payments' })
     return c.json({ error: "Couldn't Fetch Payments" }, 500)
@@ -28,7 +28,7 @@ export const getPaymentById = async (c: Context) => {
     if (payment === null) {
       return c.json({ error: 'Invalid payment ID' }, 404)
     }
-    return c.json({ message: payment }, 200)
+    return c.json( payment , 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not fetch payment' }, 500)
@@ -42,7 +42,7 @@ export const getPaymentsByBookingId = async (c: Context) => {
     if (payments.length === 0) {
       return c.json({ error: 'No payments found for this booking' }, 404)
     }
-    return c.json({ message: payments }, 200)
+    return c.json(payments , 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not fetch payments' }, 500)

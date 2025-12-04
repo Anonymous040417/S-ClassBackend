@@ -1,0 +1,4 @@
+###
+GET http://localhost:3000/admin/dashboard/analytics 
+###
+GET http://localhost:3000/vehicles

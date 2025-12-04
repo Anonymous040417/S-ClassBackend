@@ -4,6 +4,7 @@ import {
   deleteUserService, 
   getAllUsersService, 
   getUserByIdService, 
+  updateUserRoleService, 
   updateUserService 
 } from '../users/users.service.ts'
 
@@ -13,7 +14,7 @@ export const getAllUsers = async (c: Context) => {
     if (users.length === 0) {
       return c.json({ error: 'Users Not Found' }, 404)
     }
-    return c.json({ message: users }, 200)
+    return c.json( users , 200)
   } catch (error) {
     console.log({ error: 'Error Fetching Users' })
     return c.json({ error: "Couldn't Fetch Users" }, 500)
@@ -105,5 +106,45 @@ export const deleteUser = async (c: Context) => {
   } catch (error) {
     console.error('Error deleting user:', error)
     return c.json({ error: 'Failed to delete user' }, 500)
+  }
+}
+
+export const updateUserRole = async (c: Context) => {
+  const user_id = parseInt(c.req.param('user_id'))
+  
+  try {
+    const body = await c.req.json() as {
+      role: string
+    }
+    
+    // Validate role
+    if (!body.role || !['user', 'admin'].includes(body.role.toLowerCase())) {
+      return c.json({ 
+        error: 'Invalid role. Role must be either "user" or "admin"' 
+      }, 400)
+    }
+    
+    // Check if user exists
+    const existingUser = await getUserByIdService(user_id)
+    if (existingUser === null) {
+      return c.json({ error: 'User not found' }, 404)
+    }
+    
+    // Update role
+    const result = await updateUserRoleService(user_id, body.role.toLowerCase())
+    
+    if (result === "Failed to update role") {
+      return c.json({ error: 'Failed to update user role' }, 400)
+    }
+    
+    return c.json({ 
+      message: 'User role updated successfully',
+      user_id,
+      new_role: body.role.toLowerCase()
+    }, 200)
+    
+  } catch (error) {
+    console.error('Error updating user role:', error)
+    return c.json({ error: 'Could not update user role' }, 500)
   }
 }

@@ -1,51 +1,67 @@
-// Load environment variables automatically
 import "dotenv/config";
-import { type Next, type Context } from "hono";
+import { type Next, Context } from "hono";
 import jwt from "jsonwebtoken";
 
-/**
- * Interface representing the decoded JWT token payload
- * This structure matches what we store in the JWT when user logs in
- */
-interface DecodedToken {
-    user_id: number;           // Unique identifier for the user
-    first_name: string;        // User's first name
-    last_name: string;         // User's last name
-    email: string;             // User's email address
-    user_type: 'admin' | 'user'; // User's role in the system
-    iat: number;               // JWT issued at timestamp
-    exp: number;               // JWT expiration timestamp
-}
+// Configuration object with validation
+const config = {
+    JWT_SECRET: process.env.JWT_SECRET || ""
+};
 
-/**
- * Defines the possible user roles for authorization
- * - 'admin': Administrative users with elevated privileges
- * - 'user': Regular users with standard privileges  
- * - 'both': Allows both admin and user roles
- */
-type UserRole = 'admin' | 'customer' | 'both';
-
-/**
- * Extend Hono's Context interface to include decoded user information
- * This allows us to access user data throughout the request lifecycle
- * after successful authentication
- */
-declare module "hono" {
-    interface Context {
-        user?: DecodedToken;  // Optional user object populated after auth
+// Validate configuration on startup
+function validateConfig() {
+    if (!config.JWT_SECRET || config.JWT_SECRET.trim() === '') {
+        throw new Error('JWT_SECRET is not defined in environment variables');
+    }
+    
+    if (config.JWT_SECRET.length < 32) {
+        console.warn('WARNING: JWT_SECRET is less than 32 characters. Consider using a stronger secret.');
     }
 }
 
-/**
- * Verifies the validity of a JWT token
- * @param token - The JWT token to verify
- * @param secret - The secret key used to sign the token
- * @returns Promise<DecodedToken | null> - Decoded token data or null if invalid
- */
-export const verifyToken = async (token: string, secret: string): Promise<DecodedToken | null> => {
+// Call validation when module loads
+try {
+    validateConfig();
+    console.log("✓ JWT configuration validated successfully");
+} catch (error: any) {
+    console.error("✗ JWT configuration error:", error.message);
+    console.error("Please set JWT_SECRET in your .env file");
+    // You might want to exit the process in production
+    // process.exit(1);
+}
+
+// Token payload
+interface DecodedToken {
+    user_id: string; 
+    first_name: string; 
+    last_name: string; 
+    email: string; 
+    role: 'admin' | 'user' | 'superAdmin'; 
+    iat: number; 
+    exp: number; 
+}
+
+type UserRole = 'admin' | 'user' | 'both'|'superAdmin';
+
+declare module "hono" {
+    // Hono's Context is a generic interface — augment it including generics so TS recognizes the property
+    interface AuthContext<State = any, Custom = any, Bindings = {}> {
+        user?: DecodedToken; 
+    }
+}
+
+// Also export a helper type for controllers to use when they need a typed context
+export type AuthContext = import('hono').Context & { user?: DecodedToken };
+
+export const verifyToken = async (token: string): Promise<DecodedToken | null> => {
     try {
-        // Verify and decode the JWT token using the provided secret
-        const decoded = jwt.verify(token, secret) as DecodedToken;
+        // Ensure secret is available
+        if (!config.JWT_SECRET) {
+            console.error('JWT secret is not configured');
+            return null;
+        }
+        
+        // Verify JWT token using secret from config
+        const decoded = jwt.verify(token, config.JWT_SECRET) as DecodedToken;
         return decoded;
     } catch (error: any) {
         // Return null for any verification errors (expired, invalid signature, etc.)
@@ -53,17 +69,6 @@ export const verifyToken = async (token: string, secret: string): Promise<Decode
         return null;
     }
 }
-
-
-/**
- * Main authentication and authorization middleware
- * Validates JWT tokens and checks user permissions for protected routes
- * 
- * @param c - Hono context object containing request/response data
- * @param next - Next middleware function in the chain
- * @param requiredRole - The role required to access this route ('admin', 'user', or 'both')
- * @returns Promise<Response | void> - JSON error response or proceeds to next middleware
- */
 
 export const authMiddleware = async (c: Context, next: Next, requiredRole: UserRole) => {
     // Extract the Authorization header from the request
@@ -82,50 +87,40 @@ export const authMiddleware = async (c: Context, next: Next, requiredRole: UserR
     // Extract the actual token by removing "Bearer " prefix (7 characters)
     const token = authHeader.substring(7);
 
-    // Verify the token using our secret key from environment variables
-    const decoded = await verifyToken(token, process.env.JWT_SECRET as string);
+    // Verify the token using config.JWT_SECRET
+    const decoded = await verifyToken(token);
 
-    // If token verification fails, return unauthorized error
+    // Return unauthorized error
     if (!decoded) {
         return c.json({ error: "Invalid or expired token" }, 401);
     }
 
     // Check if user has the required role for this route
     if (requiredRole === "both") {
-        // Allow access for both admin and user roles
-        if (decoded.user_type === "admin" || decoded.user_type === "user") {
-            c.user = decoded;  // Attach user data to context for use in route handlers
-            return next();     // Proceed to the next middleware/route handler
+        // Updated logic to include 'superAdmin' for "both" roles check
+        if (decoded.role === "admin" || decoded.role === "user" || decoded.role === "superAdmin") {
+            (c as AuthContext).user = decoded; 
+            return next(); 
         }
-    } else if (decoded.user_type === requiredRole) {
+    } else if (decoded.role === requiredRole) {
         // User has the exact required role
-        c.user = decoded;  // Attach user data to context
-        return next();     // Proceed to the next middleware/route handler
+        (c as AuthContext).user = decoded; 
+        return next(); 
     }
 
     // User doesn't have sufficient permissions
     return c.json({ error: "Insufficient permissions" }, 403);
 }
 
-/**
- * Pre-configured middleware functions for common authorization scenarios
- * These provide convenient shortcuts for protecting routes with specific roles
- */
-
-/**
- * Admin-only authorization middleware
- * Only allows users with 'admin' role to access the route
- */
 export const adminRoleAuth = async (c: Context, next: Next) => await authMiddleware(c, next, "admin");
 
-/**
- * User-only authorization middleware  
- * Only allows users with 'customer' role to access the route
- */
-export const userRoleAuth = async (c: Context, next: Next) => await authMiddleware(c, next, "customer");
+export const userRoleAuth = async (c: Context, next: Next) => await authMiddleware(c, next, "user");
 
-/**
- * Both roles authorization middleware
- * Allows both 'admin' and 'customer' roles to access the route
- */
 export const bothRolesAuth = async (c: Context, next: Next) => await authMiddleware(c, next, "both");
+
+// Optional: Export a function to get the config for debugging
+export const getConfig = () => ({
+    ...config,
+    hasSecret: !!config.JWT_SECRET && config.JWT_SECRET.length > 0,
+    secretLength: config.JWT_SECRET.length
+});

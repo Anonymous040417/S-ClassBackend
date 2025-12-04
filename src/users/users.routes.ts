@@ -4,17 +4,20 @@ import {
   deleteUser, 
   getAllUsers, 
   getUserById, 
-  updateUser 
+  updateUser, 
+  updateUserRole
 } from "../users/users.controller.ts"
-import { adminRoleAuth, bothRolesAuth } from "src/middlewares/authMiddleware.ts"
+//Authorization in development phase 
+// import { adminRoleAuth, bothRolesAuth } from "src/middlewares/authMiddleware.ts"
 
 
 const userRoutes = new Hono()
 
-userRoutes.get("/users",adminRoleAuth, getAllUsers)
-userRoutes.get('/users/:user_id', bothRolesAuth, getUserById)
+userRoutes.get("/users",  getAllUsers)
+userRoutes.get('/users/:user_id',  getUserById)
 userRoutes.post("/users", createNewUser)
-userRoutes.put('/users/:user_id', bothRolesAuth, updateUser)
-userRoutes.delete('/users/:user_id', adminRoleAuth, deleteUser)
+userRoutes.put('/users/:user_id',  updateUser)
+userRoutes.delete('/users/:user_id',  deleteUser)
+userRoutes.patch('/users/:user_id/role',updateUserRole)
 
 export default userRoutes

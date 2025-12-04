@@ -89,3 +89,29 @@ export const deleteUserService = async (user_id: number): Promise<string> => {
     .query('DELETE FROM Users WHERE user_id = @user_id')
   return user.rowsAffected[0] === 1 ? 'User deleted successfully' : 'Failed to delete user'
 }
+export const updateUserRoleService = async (
+  user_id: number,
+  role: string
+): Promise<string> => {
+  const db = getDbPool()
+  
+  try {
+    const result = await db.request()
+      .input('user_id', user_id)
+      .input('role', role)
+      .query(`
+        UPDATE Users 
+        SET role = @role, 
+            updated_at = GETDATE() 
+        WHERE user_id = @user_id
+      `)
+    
+    return result.rowsAffected[0] === 1 
+      ? 'Successfully Updated Role' 
+      : 'Failed to update role'
+      
+  } catch (error) {
+    console.error('Error in updateUserRoleService:', error)
+    return 'Failed to update role'
+  }
+}
