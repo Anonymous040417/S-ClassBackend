@@ -5,6 +5,7 @@ import {
   getAllPayments, 
   getPaymentById, 
   getPaymentsByBookingId, 
+  getPaymentsByUserId, 
   processMpesaPayment, 
   updatePaymentStatus 
 } from '../payment/payments.controller.ts'
@@ -16,6 +17,7 @@ const paymentRoutes = new Hono()
 paymentRoutes.get("payments",  getAllPayments)
 paymentRoutes.get('payments/:payment_id', getPaymentById)
 paymentRoutes.get('payments/booking/:booking_id', getPaymentsByBookingId)
+paymentRoutes.get('payments/user/:user_id', getPaymentsByUserId)
 paymentRoutes.post("payments",  createNewPayment)
 paymentRoutes.post("payments/mpesa",  processMpesaPayment)
 paymentRoutes.put('payments/:payment_id/status', updatePaymentStatus)

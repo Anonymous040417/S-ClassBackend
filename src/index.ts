@@ -13,7 +13,7 @@ import { logger } from 'hono/logger'
 import vehicleSpecsRouter from './VehicleSpecs/vehicleSpecs.routes.ts'
 
 const app = new Hono()
-const port = 3000
+const port = 4000
 app.use('*',logger());
 
 app.use(cors())

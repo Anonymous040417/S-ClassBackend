@@ -5,7 +5,9 @@ import {
   getPaymentByIdService, 
   getPaymentsByBookingIdService, 
   processMpesaPaymentService, 
-  updatePaymentStatusService 
+  updatePaymentStatusService ,
+  getPaymentsByUserIdService 
+
 } from '../payment/payments.service.ts'
 
 export const getAllPayments = async (c: Context) => {
@@ -112,3 +114,35 @@ export const processMpesaPayment = async (c: Context) => {
     return c.json({ error: "Couldn't process M-Pesa payment" }, 500)
   }
 }
+// src/controllers/payment.controller.ts
+
+// Get payments by user ID
+export const getPaymentsByUserId = async (c: Context) => {
+  try {
+    const { user_id } = c.req.param()
+    
+    // Validate user_id
+    const userId = parseInt(user_id)
+    if (isNaN(userId) || userId <= 0) {
+      return c.json({
+        success: false,
+        error: 'Invalid user ID',
+        message: 'Please provide a valid user ID'
+      }, 400)
+    }
+    
+    // Get payments for the user
+    const payments = await getPaymentsByUserIdService(userId)
+    
+    // Return success response
+    return c.json({
+      success: true,
+      message: payments.length === 0 ? 'No payments found for this user' : 'Payments retrieved successfully',
+      data: payments,
+      count: payments.length,
+      timestamp: new Date().toISOString()
+    }, 200)
+    
+  } catch (error: any) {
+    console.error('Error fetching payments by user ID:', error)
+  }}

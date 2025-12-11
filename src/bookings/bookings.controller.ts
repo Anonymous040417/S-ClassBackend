@@ -83,7 +83,7 @@ export const updateBookingStatus = async (c: Context) => {
     if (booking === "Failed to Update") {
       return c.json({ error: 'Failed to update booking status' }, 400)
     }
-    return c.json({ message: 'Booking status updated successfully' }, 200)
+    return c.json({ message: 'Booking status updated successfully'}, 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not update booking status' }, 500)

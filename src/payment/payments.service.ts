@@ -88,3 +88,42 @@ export const processMpesaPaymentService = async (
   
   return payment.rowsAffected[0] === 1 ? transaction_id : 'Failed to process payment'
 }
+// Get Payments by User ID
+export const getPaymentsByUserIdService = async (user_id: number): Promise<any[]> => {
+  const db = getDbPool()
+  
+  try {
+    // Join Payments with Bookings and Users to get payments by user_id
+    const payments = await db.request()
+      .input('user_id', user_id)
+      .query(`
+        SELECT 
+          p.payment_id,
+          p.booking_id,
+          p.amount,
+          p.payment_status,
+          p.payment_date,
+          p.payment_method,
+          p.transaction_id,
+          p.created_at,
+          p.updated_at,
+          b.user_id,
+          u.first_name,
+          u.last_name,
+          u.email
+        FROM Payments p
+        INNER JOIN Bookings b ON p.booking_id = b.booking_id
+        INNER JOIN Users u ON b.user_id = u.user_id
+        LEFT JOIN Vehicles v ON b.vehicle_id = v.vehicle_id
+        WHERE b.user_id = @user_id
+        ORDER BY p.payment_date DESC, p.created_at DESC
+      `)
+    
+    return payments.recordset
+    
+  } catch (error) {
+    console.error('Error fetching payments by user ID:', error)
+    throw new Error('Failed to fetch payments for user')
+  }
+}
+
