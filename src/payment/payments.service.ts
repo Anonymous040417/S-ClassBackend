@@ -44,15 +44,38 @@ export const createNewPaymentService = async (
   amount: number,
   payment_method: string,
   transaction_id: string
-): Promise<string> => {
+): Promise<{ success: boolean; message: string; payment_id?: number }> => {
   const db = getDbPool()
-  const payment = await db.request()
-    .input('booking_id', booking_id)
-    .input('amount', amount)
-    .input('payment_method', payment_method)
-    .input('transaction_id', transaction_id)
-    .query('INSERT INTO Payments (booking_id, amount, payment_method, transaction_id, payment_date) VALUES (@booking_id, @amount, @payment_method, @transaction_id, GETDATE())')
-  return payment.rowsAffected[0] === 1 ? 'Successfully Created' : 'Failed to Create'
+  try {
+    const result = await db.request()
+      .input('booking_id', booking_id)
+      .input('amount', amount)
+      .input('payment_method', payment_method)
+      .input('transaction_id', transaction_id)
+      .input('payment_status', 'pending')
+      .query(`
+        INSERT INTO Payments (booking_id, amount, payment_method, transaction_id, payment_date, payment_status)
+        OUTPUT INSERTED.payment_id
+        VALUES (@booking_id, @amount, @payment_method, @transaction_id, GETDATE(), @payment_status)
+      `)
+
+    if (result.recordset.length > 0) {
+      try {
+        await db.request()
+          .input('booking_id', booking_id)
+          .query("UPDATE Bookings SET booking_status = 'confirmed', updated_at = GETDATE() WHERE booking_id = @booking_id")
+      } catch (err) {
+        console.error('Error updating booking status after payment:', err)
+      }
+
+      return { success: true, message: 'Successfully Created', payment_id: result.recordset[0].payment_id }
+    }
+
+    return { success: false, message: 'Failed to Create' }
+  } catch (error: any) {
+    console.error('Create payment error:', error)
+    return { success: false, message: error.message || 'Failed to Create' }
+  }
 }
 
 // Update Payment Status
@@ -79,14 +102,35 @@ export const processMpesaPaymentService = async (
   // Simulate M-Pesa payment processing
   const transaction_id = `MPE${Date.now()}${Math.random().toString(36).substr(2, 9)}`
   
-  const payment = await db.request()
-    .input('booking_id', booking_id)
-    .input('amount', amount)
-    .input('payment_method', 'mpesa')
-    .input('transaction_id', transaction_id)
-    .query('INSERT INTO Payments (booking_id, amount, payment_method, transaction_id, payment_status, payment_date) VALUES (@booking_id, @amount, @payment_method, @transaction_id, \'completed\', GETDATE())')
-  
-  return payment.rowsAffected[0] === 1 ? transaction_id : 'Failed to process payment'
+  try {
+    const result = await db.request()
+      .input('booking_id', booking_id)
+      .input('amount', amount)
+      .input('payment_method', 'mpesa')
+      .input('transaction_id', transaction_id)
+      .input('payment_status', 'completed')
+      .query(`
+        INSERT INTO Payments (booking_id, amount, payment_method, transaction_id, payment_status, payment_date)
+        OUTPUT INSERTED.payment_id
+        VALUES (@booking_id, @amount, @payment_method, @transaction_id, @payment_status, GETDATE())
+      `)
+
+    if (result.recordset.length > 0) {
+      try {
+        await db.request()
+          .input('booking_id', booking_id)
+          .query("UPDATE Bookings SET booking_status = 'confirmed', updated_at = GETDATE() WHERE booking_id = @booking_id")
+      } catch (err) {
+        console.error('Error updating booking status after mpesa payment:', err)
+      }
+      return transaction_id
+    }
+
+    return 'Failed to process payment'
+  } catch (error: any) {
+    console.error('M-Pesa payment error:', error)
+    return 'Failed to process payment'
+  }
 }
 // Get Payments by User ID
 export const getPaymentsByUserIdService = async (user_id: number): Promise<any[]> => {

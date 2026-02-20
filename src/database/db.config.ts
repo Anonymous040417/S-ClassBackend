@@ -50,10 +50,10 @@ const initDatabaseConnection = async () => {
 
     try {
         console.log('Attempting to create connection pool with config:', {
-            // server: sqlConfig.server,
-            // database: sqlConfig.database,
-            // port: sqlConfig.port,
-            // user: sqlConfig.user,
+            server: sqlConfig.server,
+            database: sqlConfig.database,
+            port: sqlConfig.port,
+            user: sqlConfig.user,
         });
         
         globalPool = new sql.ConnectionPool(sqlConfig); 

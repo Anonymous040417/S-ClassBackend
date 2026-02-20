@@ -18,6 +18,7 @@ export interface Vehicle {
   vehicle_id: number
   vehicle_spec_id: number
   rental_rate: number
+  stock: number
   availability: boolean
   location: string
   created_at: Date

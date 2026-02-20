@@ -59,16 +59,16 @@ export const createNewPayment = async (c: Context) => {
       payment_method: string,
       transaction_id: string
     }
-    const payment = await createNewPaymentService(
+    const result = await createNewPaymentService(
       body.booking_id,
       body.amount,
       body.payment_method,
       body.transaction_id
     )
-    if (payment === "Failed to Create") {
-      return c.json({ error: "Failed to Create Payment" }, 400)
+    if (!result.success) {
+      return c.json({ error: result.message }, 400)
     }
-    return c.json({ message: 'Successfully Created the Payment' }, 201)
+    return c.json({ message: result.message, payment_id: result.payment_id, booking_id: body.booking_id, transaction_id: body.transaction_id }, 201)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: "Couldn't Create payment" }, 500)
@@ -102,12 +102,13 @@ export const processMpesaPayment = async (c: Context) => {
       body.amount,
       body.phone_number
     )
-    if (transaction_id === "Failed to process payment") {
-      return c.json({ error: "Failed to process M-Pesa payment" }, 400)
+    if (transaction_id === 'Failed to process payment') {
+      return c.json({ error: 'Failed to process M-Pesa payment' }, 400)
     }
     return c.json({ 
       message: 'M-Pesa payment processed successfully',
-      transaction_id 
+      transaction_id,
+      booking_id: body.booking_id
     }, 201)
   } catch (error) {
     console.error('Error:', error)
@@ -119,10 +120,8 @@ export const processMpesaPayment = async (c: Context) => {
 // Get payments by user ID
 export const getPaymentsByUserId = async (c: Context) => {
   try {
-    const { user_id } = c.req.param()
-    
-    // Validate user_id
-    const userId = parseInt(user_id)
+    const user_id = parseInt(c.req.param('user_id'))
+    const userId = user_id
     if (isNaN(userId) || userId <= 0) {
       return c.json({
         success: false,
@@ -145,4 +144,5 @@ export const getPaymentsByUserId = async (c: Context) => {
     
   } catch (error: any) {
     console.error('Error fetching payments by user ID:', error)
-  }}
+    return c.json({ success: false, error: 'Internal server error' }, 500)
+  }

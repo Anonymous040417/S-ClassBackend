@@ -63,6 +63,7 @@ CREATE TABLE Vehicles (
     price DECIMAL(12,2) NOT NULL DEFAULT 275,  -- ADDED: Selling price column
     currency NVARCHAR(3) NOT NULL DEFAULT 'KES', -- ADDED: Currency column
     availability BIT DEFAULT 1,
+    stock INT DEFAULT 1,
     location NVARCHAR(255) NOT NULL,
     vehicle_image NVARCHAR(500),
     rating DECIMAL(3,2) CHECK (rating >= 0 AND rating <= 5),

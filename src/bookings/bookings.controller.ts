@@ -5,7 +5,9 @@ import {
   getAllBookingsService, 
   getBookingByIdService, 
   getUserBookingsService, 
-  updateBookingStatusService 
+  updateBookingStatusService,
+  getMonthlyReportService,
+  getReceiptByBookingService
 } from '../bookings/bookings.service.ts'
 
 export const getAllBookings = async (c: Context) => {
@@ -58,17 +60,19 @@ export const createNewBooking = async (c: Context) => {
       return_date: string,
       total_amount: number
     }
-    const booking = await createNewBookingService(
+    const result = await createNewBookingService(
       body.user_id,
       body.vehicle_id,
       new Date(body.booking_date),
       new Date(body.return_date),
       body.total_amount
     )
-    if (booking === "Failed to Create") {
-      return c.json({ error: "Failed to Create Booking" }, 400)
+
+    if (!result.success) {
+      return c.json({ error: result.message }, 400)
     }
-    return c.json({ message: 'Successfully Created the Booking' }, 201)
+
+    return c.json({ message: result.message, booking_id: result.booking_id }, 201)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: "Couldn't Create booking" }, 500)
@@ -79,11 +83,11 @@ export const updateBookingStatus = async (c: Context) => {
   const booking_id = parseInt(c.req.param('booking_id'))
   try {
     const body = await c.req.json() as { booking_status: string }
-    const booking = await updateBookingStatusService(booking_id, body.booking_status)
-    if (booking === "Failed to Update") {
-      return c.json({ error: 'Failed to update booking status' }, 400)
+    const result = await updateBookingStatusService(booking_id, body.booking_status)
+    if (!result.success) {
+      return c.json({ error: result.message }, 400)
     }
-    return c.json({ message: 'Booking status updated successfully'}, 200)
+    return c.json({ message: result.message }, 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not update booking status' }, 500)
@@ -93,13 +97,39 @@ export const updateBookingStatus = async (c: Context) => {
 export const cancelBooking = async (c: Context) => {
   const booking_id = parseInt(c.req.param('booking_id'))
   try {
-    const booking = await cancelBookingService(booking_id)
-    if (booking === "Failed to Cancel") {
-      return c.json({ error: 'Failed to cancel booking' }, 400)
+    const result = await cancelBookingService(booking_id)
+    if (!result.success) {
+      return c.json({ error: result.message }, 400)
     }
-    return c.json({ message: 'Booking cancelled successfully' }, 200)
+    return c.json({ message: result.message }, 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not cancel booking' }, 500)
+  }
+}
+
+export const getMonthlyReport = async (c: Context) => {
+  try {
+    const year = parseInt(c.req.param('year'))
+    const month = parseInt(c.req.param('month'))
+    const report = await getMonthlyReportService(year, month)
+    return c.json(report, 200)
+  } catch (error) {
+    console.error('Error getting monthly report:', error)
+    return c.json({ error: 'Could not fetch monthly report' }, 500)
+  }
+}
+
+export const getReceiptByBooking = async (c: Context) => {
+  try {
+    const booking_id = parseInt(c.req.param('booking_id'))
+    const receipt = await getReceiptByBookingService(booking_id)
+    if (!receipt.booking) {
+      return c.json({ error: 'Booking not found' }, 404)
+    }
+    return c.json(receipt, 200)
+  } catch (error) {
+    console.error('Error getting receipt:', error)
+    return c.json({ error: 'Could not fetch receipt' }, 500)
   }
 }
