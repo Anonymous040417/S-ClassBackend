@@ -7,6 +7,7 @@ import {
   getAnalytics, 
   getDashboardStats, 
   updateBookingStatusAdmin, 
+  sendReturnRemindersAdmin,
   updateSupportTicketStatus, 
   updateUserRole,
   deleteUserAdmin,
@@ -35,6 +36,7 @@ adminRoutes.delete("/vehicles/:vehicle_id", deleteVehicleAdmin)
 // Booking Management
 adminRoutes.get("/bookings", getAllBookingsAdmin)
 adminRoutes.put("/bookings/:booking_id", updateBookingStatusAdmin)
+adminRoutes.post("/bookings/return-reminders/send", sendReturnRemindersAdmin)
 
 // Support Management
 adminRoutes.get("/support/tickets", getAllSupportTicketsAdmin)

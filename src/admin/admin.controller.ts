@@ -9,6 +9,7 @@ import {
 import { getAllVehiclesService, deleteVehicleService } from '../vehicles/vehicle.service.ts'
 import { getAllBookingsService, updateBookingStatusService } from '../bookings/bookings.service.ts'
 import { getAllSupportTicketsService, updateSupportTicketStatusService } from '../support/support.service.ts'
+import { sendDueReturnRemindersService } from '../bookings/returnReminder.service.ts'
 export const getDashboardStats = async (c: Context) => {
   try {
     const stats = await getDashboardStatsService()
@@ -115,9 +116,9 @@ export const updateBookingStatusAdmin = async (c: Context) => {
   const booking_id = parseInt(c.req.param('booking_id'))
   try {
     const body = await c.req.json() as { booking_status: string }
-    const booking = await updateBookingStatusService(booking_id, body.booking_status)
-    if (booking === "Failed to Update") {
-      return c.json({ error: 'Failed to update booking status' }, 400)
+    const result = await updateBookingStatusService(booking_id, body.booking_status)
+    if (!result.success) {
+      return c.json({ error: result.message }, 400)
     }
     return c.json({ message: 'Booking status updated successfully' }, 200)
   } catch (error) {
@@ -151,5 +152,16 @@ export const updateSupportTicketStatus = async (c: Context) => {
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not update support ticket status' }, 500)
+  }
+}
+
+export const sendReturnRemindersAdmin = async (c: Context) => {
+  try {
+    const body = await c.req.json().catch(() => ({})) as { days_ahead?: number }
+    const summary = await sendDueReturnRemindersService(Number(body.days_ahead || 2))
+    return c.json({ message: 'Return reminders sent', summary }, 200)
+  } catch (error) {
+    console.error('Error sending return reminders:', error)
+    return c.json({ error: 'Could not send return reminders' }, 500)
   }
 }

@@ -1,6 +1,5 @@
-import { getDbPool } from "../database/db.config.ts"
+import { getDbPool } from '../database/db.config.ts'
 
-// Register User
 export const createUserService = async (
   first_name: string,
   last_name: string,
@@ -18,19 +17,9 @@ export const createUserService = async (
     .input('address', address)
     .input('password', password)
     .query('INSERT INTO Users (first_name, last_name, email, contact_phone, address, password) VALUES (@first_name, @last_name, @email, @contact_phone, @address, @password)')
-  return user.rowsAffected[0] === 1 ? "User Registered successfully 🎊" : "Failed to register user"
+  return user.rowsAffected[0] === 1 ? 'User Registered successfully' : 'Failed to register user'
 }
 
-// Get User by Email
-export const getUserByEmailService = async (email: string): Promise<any | null> => {
-  const db = getDbPool()
-  const user = await db.request()
-    .input('email', email)
-    .query('SELECT * FROM Users WHERE email = @email')
-  return user.recordset[0] || null
-}
-
-// Get Current User
 export const getCurrentUserService = async (user_id: number): Promise<any | null> => {
   const db = getDbPool()
   const user = await db.request()
@@ -39,7 +28,6 @@ export const getCurrentUserService = async (user_id: number): Promise<any | null
   return user.recordset[0] || null
 }
 
-// Update Profile
 export const updateProfileService = async (
   user_id: number,
   first_name: string,
@@ -55,10 +43,9 @@ export const updateProfileService = async (
     .input('contact_phone', contact_phone)
     .input('address', address)
     .query('UPDATE Users SET first_name = @first_name, last_name = @last_name, contact_phone = @contact_phone, address = @address, updated_at = GETDATE() WHERE user_id = @user_id')
-  return user.rowsAffected[0] === 1 ? 'Profile updated successfully ✅' : 'Failed to update profile'
+  return user.rowsAffected[0] === 1 ? 'Profile updated successfully' : 'Failed to update profile'
 }
 
-// Change Password
 export const changePasswordService = async (
   user_id: number,
   new_password: string
@@ -68,5 +55,17 @@ export const changePasswordService = async (
     .input('user_id', user_id)
     .input('new_password', new_password)
     .query('UPDATE Users SET password = @new_password, updated_at = GETDATE() WHERE user_id = @user_id')
-  return update.rowsAffected[0] === 1 ? 'Password changed successfully ✅' : 'Failed to change password'
+  return update.rowsAffected[0] === 1 ? 'Password changed successfully' : 'Failed to change password'
+}
+
+export const changePasswordByEmailService = async (
+  email: string,
+  new_password: string
+): Promise<string> => {
+  const db = getDbPool()
+  const update = await db.request()
+    .input('email', email)
+    .input('new_password', new_password)
+    .query('UPDATE Users SET password = @new_password, updated_at = GETDATE() WHERE email = @email')
+  return update.rowsAffected[0] === 1 ? 'Password changed successfully' : 'Failed to change password'
 }

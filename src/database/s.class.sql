@@ -52,7 +52,7 @@ CREATE TABLE VehicleSpecifications (
     updated_at DATETIME2 DEFAULT GETDATE(),
     
     CONSTRAINT UQ_Manufacturer_Model_Year UNIQUE (manufacturer, model, model_year),
-    CONSTRAINT CHK_VehicleSpec_Price_Positive CHECK (price > 0)  -- ADDED: Price constraint
+    CONSTRAINT CHK_VehicleSpec_Price_Range CHECK (price BETWEEN 1 AND 10000)  -- ADDED: Price constraint
 );
 
 -- Enhanced Vehicles Table
@@ -77,7 +77,7 @@ CREATE TABLE Vehicles (
     updated_at DATETIME2 DEFAULT GETDATE(),
     
     FOREIGN KEY (vehicle_spec_id) REFERENCES VehicleSpecifications(vehicle_spec_id) ON DELETE CASCADE,
-    CONSTRAINT CHK_Vehicles_Price_Positive CHECK (price > 0)  -- ADDED: Price constraint
+    CONSTRAINT CHK_Vehicles_Price_Range CHECK (price BETWEEN 1 AND 10000)  -- ADDED: Price constraint
 );
 
 -- Bookings Table
@@ -88,7 +88,7 @@ CREATE TABLE Bookings (
     booking_date DATETIME2 NOT NULL,
     return_date DATETIME2 NOT NULL,
     total_amount DECIMAL(10,2) NOT NULL,
-    booking_status NVARCHAR(20) CHECK (booking_status IN ('pending', 'confirmed', 'active', 'completed', 'cancelled')) DEFAULT 'pending',
+    booking_status NVARCHAR(20) CHECK (booking_status IN ('pending', 'confirmed', 'active', 'completed', 'cancelled', 'returned')) DEFAULT 'pending',
     created_at DATETIME2 DEFAULT GETDATE(),
     updated_at DATETIME2 DEFAULT GETDATE(),
     FOREIGN KEY (user_id) REFERENCES Users(user_id),
@@ -100,7 +100,7 @@ CREATE TABLE Payments (
     payment_id INT IDENTITY(1,1) PRIMARY KEY,
     booking_id INT NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
-    payment_status NVARCHAR(20) CHECK (payment_status IN ('pending', 'completed', 'failed', 'refunded')) DEFAULT 'pending',
+    payment_status NVARCHAR(20) CHECK (payment_status IN ('pending', 'completed', 'failed', 'refunded', 'paid')) DEFAULT 'pending',
     payment_date DATETIME2,
     payment_method NVARCHAR(50),
     transaction_id NVARCHAR(255),
@@ -306,4 +306,5 @@ INSERT INTO Vehicles (
 
 (7, 48000, 528, 'KES', 0, 'Service Center', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 4.8, 89,
  'KYY 024Y', 'ZPBKUAZZ7NLA54321', 7800, NULL, NULL);
+
 

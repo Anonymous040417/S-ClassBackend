@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import initDatabaseConnection  from './database/db.config.ts'
@@ -11,6 +12,7 @@ import supportRoutes from './support/support.routes.ts'
 import {cors} from 'hono/cors'
 import { logger } from 'hono/logger'
 import vehicleSpecsRouter from './VehicleSpecs/vehicleSpecs.routes.ts'
+import { startReturnReminderScheduler } from './bookings/returnReminder.service.ts'
 
 const app = new Hono()
 const port = 4000
@@ -50,6 +52,7 @@ app.onError((err, c) => {
 
 initDatabaseConnection()
   .then(() => {
+    startReturnReminderScheduler()
     // Start the server only after DB connection is established
     serve({
       fetch: app.fetch,

@@ -1,4 +1,5 @@
-import { getDbPool } from "../database/db.config.ts"
+import { getDbPool } from '../database/db.config.ts'
+
 export interface VehicleSpecification {
   vehicle_spec_id: number
   manufacturer: string
@@ -25,69 +26,95 @@ export interface Vehicle {
   updated_at: Date
 }
 
-// Get All Vehicles with Specifications
 export const getAllVehiclesService = async (): Promise<any[]> => {
   const db = getDbPool()
-  const vehicles = await db.request()
-    .query(`
-      SELECT v.*, vs.* 
-      FROM Vehicles v 
+  const vehicles = await db.request().query(`
+      SELECT v.*, vs.*
+      FROM Vehicles v
       INNER JOIN VehicleSpecifications vs ON v.vehicle_spec_id = vs.vehicle_spec_id
     `)
   return vehicles.recordset
 }
 
-// Get Vehicle by ID
 export const getVehicleByIdService = async (vehicle_id: number): Promise<any | null> => {
   const db = getDbPool()
   const vehicle = await db.request()
     .input('vehicle_id', vehicle_id)
     .query(`
-      SELECT v.*, vs.* 
-      FROM Vehicles v 
-      INNER JOIN VehicleSpecifications vs ON v.vehicle_spec_id = vs.vehicle_spec_id 
+      SELECT v.*, vs.*
+      FROM Vehicles v
+      INNER JOIN VehicleSpecifications vs ON v.vehicle_spec_id = vs.vehicle_spec_id
       WHERE v.vehicle_id = @vehicle_id
     `)
   return vehicle.recordset[0] || null
 }
 
-
-
-// Create New Vehicle
 export const createNewVehicleService = async (
   vehicle_spec_id: number,
   rental_rate: number,
   availability: boolean,
-  location: string
+  location: string,
+  price: number,
+  license_plate?: string,
+  vehicle_image?: string
 ): Promise<string> => {
   const db = getDbPool()
+  const safePrice = Math.min(10000, Math.max(1, Number(price) || 1))
+
   const vehicle = await db.request()
     .input('vehicle_spec_id', vehicle_spec_id)
     .input('rental_rate', rental_rate)
     .input('availability', availability)
     .input('location', location)
-    .query('INSERT INTO Vehicles (vehicle_spec_id, rental_rate, availability, location) VALUES (@vehicle_spec_id, @rental_rate, @availability, @location)')
+    .input('price', safePrice)
+    .input('currency', 'KES')
+    .input('license_plate', license_plate || null)
+    .input('vehicle_image', vehicle_image || null)
+    .query(`
+      INSERT INTO Vehicles (vehicle_spec_id, rental_rate, availability, location, price, currency, license_plate, vehicle_image)
+      VALUES (@vehicle_spec_id, @rental_rate, @availability, @location, @price, @currency, @license_plate, @vehicle_image)
+    `)
+
   return vehicle.rowsAffected[0] === 1 ? 'Successfully Created' : 'Failed to Create'
 }
 
-// Update Vehicle
 export const updateVehicleService = async (
   vehicle_id: number,
   rental_rate: number,
   availability: boolean,
-  location: string
+  location: string,
+  price: number,
+  license_plate?: string,
+  vehicle_image?: string
 ): Promise<string> => {
   const db = getDbPool()
+  const safePrice = Math.min(10000, Math.max(1, Number(price) || 1))
+
   const vehicle = await db.request()
     .input('vehicle_id', vehicle_id)
     .input('rental_rate', rental_rate)
     .input('availability', availability)
     .input('location', location)
-    .query('UPDATE Vehicles SET rental_rate = @rental_rate, availability = @availability, location = @location, updated_at = GETDATE() WHERE vehicle_id = @vehicle_id')
+    .input('price', safePrice)
+    .input('currency', 'KES')
+    .input('license_plate', license_plate || null)
+    .input('vehicle_image', vehicle_image || null)
+    .query(`
+      UPDATE Vehicles
+      SET rental_rate = @rental_rate,
+          availability = @availability,
+          location = @location,
+          price = @price,
+          currency = @currency,
+          license_plate = @license_plate,
+          vehicle_image = @vehicle_image,
+          updated_at = GETDATE()
+      WHERE vehicle_id = @vehicle_id
+    `)
+
   return vehicle.rowsAffected[0] === 1 ? 'Successfully Updated' : 'Failed to Update'
 }
 
-// Delete Vehicle
 export const deleteVehicleService = async (vehicle_id: number): Promise<string> => {
   const db = getDbPool()
   const vehicle = await db.request()

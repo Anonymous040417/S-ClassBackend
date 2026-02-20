@@ -12,11 +12,13 @@
     "dotenv": "^17.2.3",
     "hono": "^4.10.6",
     "jsonwebtoken": "^9.0.2",
-    "mssql": "^12.1.1"
+    "mssql": "^12.1.1",
+    "nodemailer": "^6.10.1"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
     "@types/mssql": "^9.1.8",
+    "@types/nodemailer": "^6.4.17",
     "@types/node": "^20.11.17",
     "tsx": "^4.7.1",
     "typescript": "^5.8.3"

@@ -1,12 +1,14 @@
 import { type Context } from 'hono'
-import { 
-  createNewPaymentService, 
-  getAllPaymentsService, 
-  getPaymentByIdService, 
-  getPaymentsByBookingIdService, 
-  processMpesaPaymentService, 
-  updatePaymentStatusService ,
-  getPaymentsByUserIdService 
+import {
+  createNewPaymentService,
+  getAllPaymentsService,
+  getPaymentByIdService,
+  getPaymentsByBookingIdService,
+  processMpesaPaymentService,
+  updatePaymentStatusService,
+  getPaymentsByUserIdService,
+  initializePaystackPaymentService,
+  verifyPaystackPaymentService
 
 } from '../payment/payments.service.ts'
 
@@ -16,7 +18,7 @@ export const getAllPayments = async (c: Context) => {
     if (payments.length === 0) {
       return c.json({ error: 'Payments Not Found' }, 404)
     }
-    return c.json( payments , 200)
+    return c.json(payments, 200)
   } catch (error) {
     console.log({ error: 'Error Fetching Payments' })
     return c.json({ error: "Couldn't Fetch Payments" }, 500)
@@ -30,7 +32,7 @@ export const getPaymentById = async (c: Context) => {
     if (payment === null) {
       return c.json({ error: 'Invalid payment ID' }, 404)
     }
-    return c.json( payment , 200)
+    return c.json(payment, 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not fetch payment' }, 500)
@@ -44,7 +46,7 @@ export const getPaymentsByBookingId = async (c: Context) => {
     if (payments.length === 0) {
       return c.json({ error: 'No payments found for this booking' }, 404)
     }
-    return c.json(payments , 200)
+    return c.json(payments, 200)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: 'Could not fetch payments' }, 500)
@@ -80,7 +82,7 @@ export const updatePaymentStatus = async (c: Context) => {
   try {
     const body = await c.req.json() as { payment_status: string }
     const payment = await updatePaymentStatusService(payment_id, body.payment_status)
-    if (payment === "Failed to Update") {
+    if (payment === 'Failed to Update') {
       return c.json({ error: 'Failed to update payment status' }, 400)
     }
     return c.json({ message: 'Payment status updated successfully' }, 200)
@@ -105,7 +107,7 @@ export const processMpesaPayment = async (c: Context) => {
     if (transaction_id === 'Failed to process payment') {
       return c.json({ error: 'Failed to process M-Pesa payment' }, 400)
     }
-    return c.json({ 
+    return c.json({
       message: 'M-Pesa payment processed successfully',
       transaction_id,
       booking_id: body.booking_id
@@ -115,6 +117,50 @@ export const processMpesaPayment = async (c: Context) => {
     return c.json({ error: "Couldn't process M-Pesa payment" }, 500)
   }
 }
+
+export const initializePaystackPayment = async (c: Context) => {
+  try {
+    const body = await c.req.json() as {
+      email: string
+      amount: number
+      booking_id: number
+      currency?: string
+      callback_url?: string
+      reference?: string
+      metadata?: Record<string, unknown>
+    }
+
+    const result = await initializePaystackPaymentService(body)
+    if (!result.success) {
+      return c.json({ error: result.message }, 400)
+    }
+
+    return c.json(result, 200)
+  } catch (error) {
+    console.error('Error initializing Paystack payment:', error)
+    return c.json({ error: 'Could not initialize Paystack payment' }, 500)
+  }
+}
+
+export const verifyPaystackPayment = async (c: Context) => {
+  try {
+    const body = await c.req.json() as {
+      reference: string
+      booking_id?: number
+    }
+
+    const result = await verifyPaystackPaymentService(body.reference, body.booking_id)
+    if (!result.success) {
+      return c.json({ error: result.message, status: result.status, reference: result.reference }, 400)
+    }
+
+    return c.json(result, 200)
+  } catch (error) {
+    console.error('Error verifying Paystack payment:', error)
+    return c.json({ error: 'Could not verify Paystack payment' }, 500)
+  }
+}
+
 // src/controllers/payment.controller.ts
 
 // Get payments by user ID
@@ -129,10 +175,10 @@ export const getPaymentsByUserId = async (c: Context) => {
         message: 'Please provide a valid user ID'
       }, 400)
     }
-    
+
     // Get payments for the user
     const payments = await getPaymentsByUserIdService(userId)
-    
+
     // Return success response
     return c.json({
       success: true,
@@ -141,8 +187,9 @@ export const getPaymentsByUserId = async (c: Context) => {
       count: payments.length,
       timestamp: new Date().toISOString()
     }, 200)
-    
   } catch (error: any) {
     console.error('Error fetching payments by user ID:', error)
     return c.json({ success: false, error: 'Internal server error' }, 500)
   }
+
+}
