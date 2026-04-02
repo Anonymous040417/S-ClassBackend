@@ -13,11 +13,11 @@ export const getDashboardStatsService = async (): Promise<any> => {
     availableVehicles
   ] = await Promise.all([
     db.request().query('SELECT COUNT(*) as count FROM Users WHERE role = \'user\''),
-    db.request().query('SELECT COUNT(*) as count FROM Vehicles'),
+    db.request().query('SELECT COALESCE(SUM(stock), 0) as count FROM Vehicles'),
     db.request().query('SELECT COUNT(*) as count FROM Bookings'),
     db.request().query('SELECT COALESCE(SUM(total_amount), 0) as revenue FROM Bookings WHERE booking_status = \'completed\''),
     db.request().query('SELECT COUNT(*) as count FROM Bookings WHERE booking_status IN (\'confirmed\', \'active\')'),
-    db.request().query('SELECT COUNT(*) as count FROM Vehicles WHERE availability = 1')
+    db.request().query('SELECT COALESCE(SUM(stock), 0) as count FROM Vehicles WHERE availability = 1')
   ])
 
   return {

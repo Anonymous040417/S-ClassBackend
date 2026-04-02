@@ -6,7 +6,10 @@ export const createUserService = async (
   email: string,
   contact_phone: string,
   address: string,
-  password: string
+  password: string,
+  profile_picture_url?: string,
+  national_id_url?: string,
+  role: 'user' | 'admin' = 'user'
 ): Promise<string> => {
   const db = getDbPool()
   const user = await db.request()
@@ -16,7 +19,10 @@ export const createUserService = async (
     .input('contact_phone', contact_phone)
     .input('address', address)
     .input('password', password)
-    .query('INSERT INTO Users (first_name, last_name, email, contact_phone, address, password) VALUES (@first_name, @last_name, @email, @contact_phone, @address, @password)')
+    .input('profile_picture_url', profile_picture_url || null)
+    .input('national_id_url', national_id_url || null)
+    .input('role', role)
+    .query('INSERT INTO Users (first_name, last_name, email, contact_phone, address, password, profile_picture_url, national_id_url, role) VALUES (@first_name, @last_name, @email, @contact_phone, @address, @password, @profile_picture_url, @national_id_url, @role)')
   return user.rowsAffected[0] === 1 ? 'User Registered successfully' : 'Failed to register user'
 }
 
@@ -24,7 +30,7 @@ export const getCurrentUserService = async (user_id: number): Promise<any | null
   const db = getDbPool()
   const user = await db.request()
     .input('user_id', user_id)
-    .query('SELECT user_id, first_name, last_name, email, contact_phone, address, role, created_at FROM Users WHERE user_id = @user_id')
+    .query('SELECT user_id, first_name, last_name, email, contact_phone, address, profile_picture_url, national_id_url, role, created_at FROM Users WHERE user_id = @user_id')
   return user.recordset[0] || null
 }
 

@@ -4,14 +4,12 @@ GET http://localhost:3000/admin/dashboard/analytics
 GET http://localhost:4000/users
 
 ###
-PUT http://localhost:3000/users/3/payments
+PUT  http://localhost:4000/users/2
 Content-Type: application/json
 
 {
-  "first_name": "John",
-  "last_name": "Smith",
-  "email": "mac1@gmail.com",
+ 
  "role": "admin",
-  "phone_number": "0798765432"
+
 
 }

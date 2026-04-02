@@ -12,8 +12,11 @@ interface CreateUserRequest {
   last_name: string
   email: string
   contact_phone: string
-  address: string
+  address?: string
   password: string
+  profile_picture_url?: string
+  national_id_url?: string
+  role?: 'admin' | 'user'
 }
 
 interface LoginRequest {
@@ -48,6 +51,7 @@ interface UserPayload {
   last_name: string
   email: string
   role: 'admin' | 'user'
+  profile_picture_url?: string
 }
 
 const getJwtSecret = () => process.env.JWT_SECRET || 'fallback_secret_key_for_development_only'
@@ -64,13 +68,17 @@ export const createUser = async (c: Context) => {
 
     const hashedPassword = bcrypt.hashSync(body.password, bcrypt.genSaltSync(10))
 
+    const requestedRole: 'admin' | 'user' = body.role === 'admin' ? 'admin' : 'user'
     const result = await authServices.createUserService(
       body.first_name,
       body.last_name,
       body.email,
-      body.contact_phone,
-      body.address,
-      hashedPassword
+      body.contact_phone || '',
+      body.address || '',
+      hashedPassword,
+      body.profile_picture_url,
+      body.national_id_url,
+      requestedRole
     )
 
     if (result.includes('successfully')) {
@@ -103,7 +111,8 @@ export const loginUser = async (c: Context) => {
       first_name: existingUser.first_name,
       last_name: existingUser.last_name,
       email: existingUser.email,
-      role: userType
+      role: userType,
+      profile_picture_url: existingUser.profile_picture_url
     }
 
     const token = jwt.sign(payload, getJwtSecret(), { expiresIn: '24h' })

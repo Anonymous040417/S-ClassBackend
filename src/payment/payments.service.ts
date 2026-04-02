@@ -13,6 +13,14 @@ export interface Payment {
   updated_at: Date
 }
 
+type MpesaPushResult = {
+  success: boolean
+  message: string
+  transaction_id?: string
+  checkout_request_id?: string
+  merchant_request_id?: string
+}
+
 type PaystackInitializePayload = {
   email: string
   amount: number
@@ -63,6 +71,51 @@ const findPaymentByReference = async (reference: string): Promise<Payment | null
   return result.recordset[0] || null
 }
 
+const getMpesaBaseUrl = () => {
+  const env = (process.env.MPESA_ENV || 'sandbox').toLowerCase()
+  return env === 'production'
+    ? 'https://api.safaricom.co.ke'
+    : 'https://sandbox.safaricom.co.ke'
+}
+
+const normalizeKenyanPhone = (phone: string) => {
+  let cleaned = String(phone || '').replace(/\D/g, '')
+  if (cleaned.startsWith('0')) cleaned = `254${cleaned.slice(1)}`
+  if (cleaned.length === 9) cleaned = `254${cleaned}`
+  return cleaned
+}
+
+const generateMpesaTimestamp = () => {
+  const date = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+}
+
+const getMpesaAccessToken = async () => {
+  const consumerKey = process.env.MPESA_CONSUMER_KEY || ''
+  const consumerSecret = process.env.MPESA_CONSUMER_SECRET || ''
+  const baseUrl = getMpesaBaseUrl()
+
+  if (!consumerKey || !consumerSecret) {
+    throw new Error('MPESA_CONSUMER_KEY/MPESA_CONSUMER_SECRET not configured')
+  }
+
+  const auth = Buffer.from(`${consumerKey}:${consumerSecret}`).toString('base64')
+  const tokenRes = await fetch(`${baseUrl}/oauth/v1/generate?grant_type=client_credentials`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Basic ${auth}`
+    }
+  })
+
+  const tokenJson: any = await tokenRes.json()
+  if (!tokenRes.ok || !tokenJson?.access_token) {
+    throw new Error(tokenJson?.errorMessage || tokenJson?.error_description || 'Failed to get M-Pesa access token')
+  }
+
+  return tokenJson.access_token as string
+}
+
 // Get All Payments
 export const getAllPaymentsService = async (): Promise<Payment[]> => {
   const db = getDbPool()
@@ -93,16 +146,18 @@ export const createNewPaymentService = async (
   booking_id: number,
   amount: number,
   payment_method: string,
-  transaction_id: string
+  transaction_id: string,
+  payment_status: string = 'pending'
 ): Promise<{ success: boolean; message: string; payment_id?: number }> => {
   const db = getDbPool()
   try {
+    const normalizedStatus = String(payment_status || 'pending').toLowerCase()
     const result = await db.request()
       .input('booking_id', booking_id)
       .input('amount', amount)
       .input('payment_method', payment_method)
       .input('transaction_id', transaction_id)
-      .input('payment_status', 'pending')
+      .input('payment_status', normalizedStatus)
       .query(`
         INSERT INTO Payments (booking_id, amount, payment_method, transaction_id, payment_date, payment_status)
         OUTPUT INSERTED.payment_id
@@ -110,10 +165,12 @@ export const createNewPaymentService = async (
       `)
 
     if (result.recordset.length > 0) {
-      try {
-        await markBookingAsConfirmed(booking_id)
-      } catch (err) {
-        console.error('Error updating booking status after payment:', err)
+      if (normalizedStatus === 'completed' || normalizedStatus === 'paid') {
+        try {
+          await markBookingAsConfirmed(booking_id)
+        } catch (err) {
+          console.error('Error updating booking status after payment:', err)
+        }
       }
 
       return { success: true, message: 'Successfully Created', payment_id: result.recordset[0].payment_id }
@@ -144,19 +201,73 @@ export const processMpesaPaymentService = async (
   booking_id: number,
   amount: number,
   phone_number: string
-): Promise<string> => {
+): Promise<MpesaPushResult> => {
   const db = getDbPool()
-
-  // Simulate M-Pesa payment processing
-  const transaction_id = `MPE${Date.now()}${Math.random().toString(36).substr(2, 9)}`
+  const shortcode = process.env.MPESA_SHORTCODE || ''
+  const passkey = process.env.MPESA_PASSKEY || ''
+  const callbackUrl = process.env.MPESA_CALLBACK_URL || ''
+  const normalizedPhone = normalizeKenyanPhone(phone_number)
+  const numericAmount = Math.round(Number(amount || 0))
 
   try {
+    if (!shortcode || !passkey || !callbackUrl) {
+      return {
+        success: false,
+        message: 'M-Pesa STK is not configured. Set MPESA_SHORTCODE, MPESA_PASSKEY and MPESA_CALLBACK_URL.'
+      }
+    }
+
+    if (!/^254[17]\d{8}$/.test(normalizedPhone)) {
+      return { success: false, message: 'Invalid Kenyan phone number format' }
+    }
+
+    if (!booking_id || numericAmount <= 0) {
+      return { success: false, message: 'Invalid payment request data' }
+    }
+
+    const timestamp = generateMpesaTimestamp()
+    const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString('base64')
+    const accessToken = await getMpesaAccessToken()
+    const baseUrl = getMpesaBaseUrl()
+
+    const stkRes = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        BusinessShortCode: shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        TransactionType: 'CustomerPayBillOnline',
+        Amount: numericAmount,
+        PartyA: normalizedPhone,
+        PartyB: shortcode,
+        PhoneNumber: normalizedPhone,
+        CallBackURL: callbackUrl,
+        AccountReference: `BOOKING-${booking_id}`,
+        TransactionDesc: `S-Class Booking ${booking_id}`
+      })
+    })
+
+    const stkJson: any = await stkRes.json()
+    if (!stkRes.ok || stkJson?.ResponseCode !== '0' || !stkJson?.CheckoutRequestID) {
+      return {
+        success: false,
+        message: stkJson?.errorMessage || stkJson?.ResponseDescription || 'Failed to initiate STK push'
+      }
+    }
+
+    const checkoutRequestId = stkJson.CheckoutRequestID as string
+    const merchantRequestId = stkJson.MerchantRequestID as string
+
     const result = await db.request()
       .input('booking_id', booking_id)
-      .input('amount', amount)
+      .input('amount', numericAmount)
       .input('payment_method', 'mpesa')
-      .input('transaction_id', transaction_id)
-      .input('payment_status', 'completed')
+      .input('transaction_id', checkoutRequestId)
+      .input('payment_status', 'pending')
       .query(`
         INSERT INTO Payments (booking_id, amount, payment_method, transaction_id, payment_status, payment_date)
         OUTPUT INSERTED.payment_id
@@ -164,19 +275,76 @@ export const processMpesaPaymentService = async (
       `)
 
     if (result.recordset.length > 0) {
-      try {
-        await markBookingAsConfirmed(booking_id)
-      } catch (err) {
-        console.error('Error updating booking status after mpesa payment:', err)
+      return {
+        success: true,
+        message: stkJson?.CustomerMessage || 'STK push sent. Please complete payment on your phone.',
+        transaction_id: checkoutRequestId,
+        checkout_request_id: checkoutRequestId,
+        merchant_request_id: merchantRequestId
       }
-      return transaction_id
     }
 
-    return 'Failed to process payment'
+    return { success: false, message: 'Failed to create pending payment record' }
   } catch (error: any) {
     console.error('M-Pesa payment error:', error)
-    return 'Failed to process payment'
+    return { success: false, message: error?.message || 'Failed to process M-Pesa payment' }
   }
+}
+
+export const processMpesaCallbackService = async (payload: any): Promise<{ success: boolean; message: string }> => {
+  const callback = payload?.Body?.stkCallback
+  if (!callback?.CheckoutRequestID) {
+    return { success: false, message: 'Invalid callback payload' }
+  }
+
+  const checkoutRequestId = String(callback.CheckoutRequestID)
+  const resultCode = Number(callback.ResultCode)
+  const items = Array.isArray(callback?.CallbackMetadata?.Item) ? callback.CallbackMetadata.Item : []
+
+  const pickItem = (name: string) => items.find((x: any) => x?.Name === name)?.Value
+  const receipt = pickItem('MpesaReceiptNumber')
+  const amount = Number(pickItem('Amount') || 0)
+
+  const db = getDbPool()
+  const existing = await findPaymentByReference(checkoutRequestId)
+  if (!existing) {
+    return { success: false, message: 'Payment record not found for callback' }
+  }
+
+  if (resultCode === 0) {
+    await db.request()
+      .input('payment_id', existing.payment_id)
+      .input('amount', amount > 0 ? amount : existing.amount)
+      .input('receipt', String(receipt || existing.transaction_id))
+      .query(`
+        UPDATE Payments
+        SET payment_status = 'completed',
+            amount = @amount,
+            transaction_id = @receipt,
+            updated_at = GETDATE(),
+            payment_date = GETDATE()
+        WHERE payment_id = @payment_id
+      `)
+
+    try {
+      await markBookingAsConfirmed(existing.booking_id)
+    } catch (err) {
+      console.error('Failed to confirm booking after M-Pesa callback:', err)
+    }
+
+    return { success: true, message: 'M-Pesa payment confirmed' }
+  }
+
+  await db.request()
+    .input('payment_id', existing.payment_id)
+    .query(`
+      UPDATE Payments
+      SET payment_status = 'failed',
+          updated_at = GETDATE()
+      WHERE payment_id = @payment_id
+    `)
+
+  return { success: false, message: callback?.ResultDesc || 'M-Pesa payment failed' }
 }
 
 export const initializePaystackPaymentService = async (

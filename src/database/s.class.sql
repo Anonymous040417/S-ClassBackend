@@ -7,6 +7,8 @@ CREATE TABLE Users (
     password NVARCHAR(255) NOT NULL,
     contact_phone NVARCHAR(20),
     address NVARCHAR(500),
+    profile_picture_url NVARCHAR(1000),
+    national_id_url NVARCHAR(1000),
     role NVARCHAR(20) CHECK (role IN ('user', 'admin')) DEFAULT 'user',
     created_at DATETIME2 DEFAULT GETDATE(),
     updated_at DATETIME2 DEFAULT GETDATE()
@@ -59,11 +61,11 @@ CREATE TABLE VehicleSpecifications (
 CREATE TABLE Vehicles (
     vehicle_id INT IDENTITY(1,1) PRIMARY KEY,
     vehicle_spec_id INT NOT NULL,
-    rental_rate DECIMAL(10,2) NOT NULL CHECK (rental_rate > 0),
+    rental_rate DECIMAL(10,2) NOT NULL CHECK (rental_rate > 0 AND rental_rate < 500),
     price DECIMAL(12,2) NOT NULL DEFAULT 275,  -- ADDED: Selling price column
     currency NVARCHAR(3) NOT NULL DEFAULT 'KES', -- ADDED: Currency column
     availability BIT DEFAULT 1,
-    stock INT DEFAULT 1,
+    stock INT DEFAULT 10,
     location NVARCHAR(255) NOT NULL,
     vehicle_image NVARCHAR(500),
     rating DECIMAL(3,2) CHECK (rating >= 0 AND rating <= 5),
@@ -224,87 +226,89 @@ INSERT INTO VehicleSpecifications (
 
 -- Insert Vehicles WITH PRICE AND CURRENCY (10% markup from base price)
 INSERT INTO Vehicles (
-    vehicle_spec_id, rental_rate, price, currency, availability, location, vehicle_image, rating, review_count,
+    vehicle_spec_id, rental_rate, price, currency, availability, stock, location, vehicle_image, rating, review_count,
     license_plate, vin_number, mileage, insurance_provider, insurance_expiry
 ) VALUES 
 -- Luxury Sedans (10% markup: 495-550 KES)
-(1, 50000, 550, 'KES', 1, 'Nairobi CBD', 'https://images.unsplash.com/photo-1563720223480-1872c94d42c9', 4.9, 156, 
+(1, 1, 550, 'KES', 1, 10, 'Nairobi CBD', 'https://images.unsplash.com/photo-1563720223480-1872c94d42c9', 4.9, 156, 
  'KAA 001A', 'W1K1770842F123456', 1200, 'APA Insurance', '2025-12-31'),
 
-(2, 48000, 528, 'KES', 1, 'Westlands', 'https://images.unsplash.com/photo-1555215695-3004980ad54e', 4.8, 142,
+(2, 2, 528, 'KES', 1, 10, 'Westlands', 'https://images.unsplash.com/photo-1555215695-3004980ad54e', 4.8, 142,
  'KBB 002B', 'WBA7E41070G789012', 1800, 'Britam', '2025-11-30'),
 
-(3, 47000, 517, 'KES', 1, 'Karen', 'https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2', 4.9, 89,
+(3, 3, 517, 'KES', 1, 10, 'Karen', 'https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2', 4.9, 89,
  'KCC 003C', 'WAUZZZFY7N2109876', 950, 'Jubilee', '2025-10-31'),
 
-(4, 45000, 495, 'KES', 1, 'JKIA Airport', 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8', 4.7, 203,
+(4, 4, 495, 'KES', 1, 10, 'JKIA Airport', 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8', 4.7, 203,
  'KDD 004D', 'JTJBM7FX501234567', 3200, 'UAP Old Mutual', '2025-09-30'),
 
 -- Luxury SUVs (10% markup: 517-550 KES)
-(5, 50000, 550, 'KES', 1, 'Runda', 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6', 5.0, 67,
+(5, 5, 550, 'KES', 1, 10, 'Runda', 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6', 5.0, 67,
  'KEE 005E', 'SCA684S55FX123456', 500, 'CIC Insurance', '2026-12-31'),
 
-(6, 49000, 539, 'KES', 1, 'Lavington', 'https://images.unsplash.com/photo-1553440569-bcc63803a83d', 4.9, 112,
+(6, 106, 539, 'KES', 1, 10, 'Lavington', 'https://images.unsplash.com/photo-1553440569-bcc63803a83d', 4.9, 112,
  'KFF 006F', 'SCA633S49F2123456', 1800, 'Madison Insurance', '2025-08-31'),
 
-(7, 48000, 528, 'KES', 1, 'Kileleshwa', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 4.8, 178,
+(7, 107, 528, 'KES', 1, 10, 'Kileleshwa', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 4.8, 178,
  'KGG 007G', 'ZPBKUAZZ7NLA12345', 2200, 'AIG', '2025-07-31'),
 
-(8, 47000, 517, 'KES', 1, 'Kilimani', 'https://images.unsplash.com/photo-1503376780353-7e6692767b70', 4.9, 156,
+(8, 108, 517, 'KES', 1, 10, 'Kilimani', 'https://images.unsplash.com/photo-1503376780353-7e6692767b70', 4.9, 156,
  'KHH 008H', 'WP1AA2AY7NDA98765', 1900, 'Liberty Insurance', '2025-06-30'),
 
 -- Sports Cars (10% markup: 473-506 KES)
-(9, 46000, 506, 'KES', 1, 'Muthaiga', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 5.0, 45,
+(9, 109, 506, 'KES', 1, 10, 'Muthaiga', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 5.0, 45,
  'KII 009I', 'ZFF98ALA5F0234567', 300, 'APA Insurance', '2025-12-31'),
 
-(10, 44000, 484, 'KES', 1, 'Rosslyn', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 4.9, 78,
+(10, 110, 484, 'KES', 1, 10, 'Rosslyn', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 4.9, 78,
  'KJJ 010J', 'SBM12DAA5MW123456', 450, 'Britam', '2025-11-30'),
 
-(11, 43000, 473, 'KES', 1, 'Gigiri', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 4.9, 92,
+(11, 111, 473, 'KES', 1, 10, 'Gigiri', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 4.9, 92,
  'KKK 011K', 'SCFPD5DA4MGC12345', 600, 'Jubilee', '2025-10-31'),
 
-(12, 45000, 495, 'KES', 1, 'Nyari', 'https://images.unsplash.com/photo-1507136566006-cfc505b114fc', 5.0, 34,
+(12, 112, 495, 'KES', 1, 10, 'Nyari', 'https://images.unsplash.com/photo-1507136566006-cfc505b114fc', 5.0, 34,
  'KLL 012L', 'ZHWU77AK6PFA12345', 200, 'UAP Old Mutual', '2026-12-31'),
 
 -- Electric Vehicles (10% markup: 429-462 KES)
-(13, 42000, 462, 'KES', 1, 'Sarit Centre', 'https://images.unsplash.com/photo-1560958089-b8a1929cea89', 4.8, 312,
+(13, 113, 462, 'KES', 1, 10, 'Sarit Centre', 'https://images.unsplash.com/photo-1560958089-b8a1929cea89', 4.8, 312,
  'KMM 013M', '5YJSA1E51MF432109', 4800, 'CIC Insurance', '2025-09-30'),
 
-(14, 41000, 451, 'KES', 1, 'Two Rivers', 'https://images.unsplash.com/photo-1593941707882-a5bba5338fe2', 4.9, 89,
+(14, 114, 451, 'KES', 1, 10, 'Two Rivers', 'https://images.unsplash.com/photo-1593941707882-a5bba5338fe2', 4.9, 89,
  'KNN 014N', '1L9EE11N9P4100001', 1200, 'Madison Insurance', '2025-08-31'),
 
-(15, 40000, 440, 'KES', 1, 'The Hub', 'https://images.unsplash.com/photo-1592198084033-aade902d1aae', 4.8, 167,
+(15, 115, 440, 'KES', 1, 10, 'The Hub', 'https://images.unsplash.com/photo-1592198084033-aade902d1aae', 4.8, 167,
  'KOO 015O', 'WP0ZZZY1ZMSA12345', 2100, 'AIG', '2025-07-31'),
 
-(16, 39000, 429, 'KES', 1, 'Galleria', 'https://images.unsplash.com/photo-1555215695-3004980ad54e', 4.7, 198,
+(16, 116, 429, 'KES', 1, 10, 'Galleria', 'https://images.unsplash.com/photo-1555215695-3004980ad54e', 4.7, 198,
  'KPP 016P', 'W1KCG4EB3NA123456', 2900, 'Liberty Insurance', '2025-06-30'),
 
 -- Hypercars (10% markup: 528-550 KES)
-(17, 50000, 550, 'KES', 1, 'Private Garage', 'https://images.unsplash.com/photo-1507136566006-cfc505b114fc', 5.0, 23,
+(17, 117, 550, 'KES', 1, 10, 'Private Garage', 'https://images.unsplash.com/photo-1507136566006-cfc505b114fc', 5.0, 23,
  'KQQ 017Q', 'VF9SG3C16M7950001', 150, 'APA Insurance', '2026-12-31'),
 
-(18, 49000, 539, 'KES', 1, 'Track Facility', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 5.0, 18,
+(18, 118, 539, 'KES', 1, 10, 'Track Facility', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 5.0, 18,
  'KRR 018R', 'YV4582AA5M1234567', 100, 'Britam', '2026-12-31'),
 
-(19, 48000, 528, 'KES', 1, 'Showroom', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 5.0, 29,
+(19, 119, 528, 'KES', 1, 10, 'Showroom', 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341', 5.0, 29,
  'KSS 019S', 'ZAR93400000765432', 250, 'Jubilee', '2026-12-31'),
 
 -- Grand Tourers (10% markup: 495-506 KES)
-(20, 46000, 506, 'KES', 1, 'Sports Club', 'https://images.unsplash.com/photo-1503376780353-7e6692767b70', 4.9, 134,
+(20, 120, 506, 'KES', 1, 10, 'Sports Club', 'https://images.unsplash.com/photo-1503376780353-7e6692767b70', 4.9, 134,
  'KTT 020T', 'W1K3J5EB7RA123456', 1700, 'UAP Old Mutual', '2025-12-31'),
 
-(21, 45000, 495, 'KES', 1, 'Beach Resort', 'https://images.unsplash.com/photo-1593941707882-a5bba5338fe2', 4.8, 67,
+(21, 121, 495, 'KES', 1, 10, 'Beach Resort', 'https://images.unsplash.com/photo-1593941707882-a5bba5338fe2', 4.8, 67,
  'KUU 021U', 'SCFJ4DDA8PGL12345', 800, 'CIC Insurance', '2025-11-30'),
 
 -- CHEAPEST CAR (1 KES base price, 100% markup: 2 KES selling price)
-(22, 1000, 2, 'KES', 1, 'Downtown', 'https://images.unsplash.com/photo-1592198084033-aade902d1aae', 4.5, 120,
+(22, 122, 2, 'KES', 1, 10, 'Downtown', 'https://images.unsplash.com/photo-1592198084033-aade902d1aae', 4.5, 120,
  'KVV 022V', 'WAUZZZFY2N2100001', 5000, 'Madison Insurance', '2025-12-31'),
 
 -- Unavailable vehicles
-(1, 50000, 550, 'KES', 0, 'With Customer', 'https://images.unsplash.com/photo-1563720223480-1872c94d42c9', 4.9, 45,
+(1, 1, 550, 'KES', 0, 10, 'With Customer', 'https://images.unsplash.com/photo-1563720223480-1872c94d42c9', 4.9, 45,
  'KXX 023X', 'W1K1770842F654321', 4500, NULL, NULL),
 
-(7, 48000, 528, 'KES', 0, 'Service Center', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 4.8, 89,
+(7, 107, 528, 'KES', 0, 10, 'Service Center', 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b', 4.8, 89,
  'KYY 024Y', 'ZPBKUAZZ7NLA54321', 7800, NULL, NULL);
+
+
 
 

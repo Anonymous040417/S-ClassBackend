@@ -6,7 +6,6 @@ import {
   getPaymentById,
   getPaymentsByBookingId,
   getPaymentsByUserId,
-  processMpesaPayment,
   updatePaymentStatus,
   initializePaystackPayment,
   verifyPaystackPayment
@@ -21,7 +20,6 @@ paymentRoutes.get('payments/:payment_id', getPaymentById)
 paymentRoutes.get('payments/booking/:booking_id', getPaymentsByBookingId)
 paymentRoutes.get('payments/user/:user_id', getPaymentsByUserId)
 paymentRoutes.post('payments', createNewPayment)
-paymentRoutes.post('payments/mpesa', processMpesaPayment)
 paymentRoutes.post('payments/paystack/initialize', initializePaystackPayment)
 paymentRoutes.post('payments/paystack/verify', verifyPaystackPayment)
 paymentRoutes.put('payments/:payment_id/status', updatePaymentStatus)

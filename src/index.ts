@@ -13,6 +13,7 @@ import {cors} from 'hono/cors'
 import { logger } from 'hono/logger'
 import vehicleSpecsRouter from './VehicleSpecs/vehicleSpecs.routes.ts'
 import { startReturnReminderScheduler } from './bookings/returnReminder.service.ts'
+import uploadRoutes from './uploads/uploads.routes.ts'
 
 const app = new Hono()
 const port = 4000
@@ -36,6 +37,7 @@ app.route('/', paymentRoutes)
 app.route('/', adminRoutes)
 app.route('/', supportRoutes)
 app.route("/",vehicleSpecsRouter)
+app.route('/', uploadRoutes)
 
 app.notFound((c) => {
   return c.json({ error: 'Endpoint not found 😟' }, 404)

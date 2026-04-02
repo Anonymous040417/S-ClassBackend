@@ -1,5 +1,3 @@
-import nodemailer from 'nodemailer'
-
 type MailOptions = {
   to: string
   subject: string
@@ -25,6 +23,7 @@ export const sendEmail = async ({ to, subject, html }: MailOptions): Promise<boo
   }
 
   try {
+    const { default: nodemailer } = await import('nodemailer')
     const transporter = nodemailer.createTransport({
       host: smtp.host,
       port: smtp.port,
@@ -44,8 +43,7 @@ export const sendEmail = async ({ to, subject, html }: MailOptions): Promise<boo
 
     return true
   } catch (error) {
-    console.error('[email] failed to send email:', error)
+    console.error('[email] failed to send email (or nodemailer missing):', error)
     return false
   }
 }
-

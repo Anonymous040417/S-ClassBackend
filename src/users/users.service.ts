@@ -8,6 +8,8 @@ export interface User {
   password: string
   contact_phone: string
   address: string
+  profile_picture_url?: string
+  national_id_url?: string
   role: string
   created_at: Date
   updated_at: Date

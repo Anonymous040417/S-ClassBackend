@@ -189,7 +189,7 @@ export const createNewBookingService = async (
 
     const booking_id = insertRes.recordset[0].booking_id
 
-    await transaction.request()
+    const decrementRes = await transaction.request()
       .input('vehicle_id_update', vehicle_id)
       .query(`
         UPDATE Vehicles
@@ -197,7 +197,13 @@ export const createNewBookingService = async (
             availability = CASE WHEN stock - 1 > 0 THEN 1 ELSE 0 END,
             updated_at = GETDATE()
         WHERE vehicle_id = @vehicle_id_update
+          AND stock > 0
       `)
+
+    if (decrementRes.rowsAffected[0] !== 1) {
+      await transaction.rollback()
+      return { success: false, message: 'Vehicle out of stock' }
+    }
 
     await transaction.commit()
     return { success: true, message: 'Successfully Created', booking_id }
@@ -266,7 +272,7 @@ export const updateBookingStatusService = async (
         return { success: false, message: 'Vehicle out of stock for this status change' }
       }
 
-      await transaction.request()
+      const decrementRes = await transaction.request()
         .input('vehicle_id', vehicle_id)
         .query(`
           UPDATE Vehicles
@@ -274,7 +280,13 @@ export const updateBookingStatusService = async (
               availability = CASE WHEN stock - 1 > 0 THEN 1 ELSE 0 END,
               updated_at = GETDATE()
           WHERE vehicle_id = @vehicle_id
+            AND stock > 0
         `)
+
+      if (decrementRes.rowsAffected[0] !== 1) {
+        await transaction.rollback()
+        return { success: false, message: 'Vehicle out of stock for this status change' }
+      }
     }
 
     await transaction.commit()

@@ -65,14 +65,15 @@ export const createNewVehicleService = async (
     .input('vehicle_spec_id', vehicle_spec_id)
     .input('rental_rate', rental_rate)
     .input('availability', availability)
+    .input('stock', 10)
     .input('location', location)
     .input('price', safePrice)
     .input('currency', 'KES')
     .input('license_plate', license_plate || null)
     .input('vehicle_image', vehicle_image || null)
     .query(`
-      INSERT INTO Vehicles (vehicle_spec_id, rental_rate, availability, location, price, currency, license_plate, vehicle_image)
-      VALUES (@vehicle_spec_id, @rental_rate, @availability, @location, @price, @currency, @license_plate, @vehicle_image)
+      INSERT INTO Vehicles (vehicle_spec_id, rental_rate, availability, stock, location, price, currency, license_plate, vehicle_image)
+      VALUES (@vehicle_spec_id, @rental_rate, @availability, @stock, @location, @price, @currency, @license_plate, @vehicle_image)
     `)
 
   return vehicle.rowsAffected[0] === 1 ? 'Successfully Created' : 'Failed to Create'

@@ -5,6 +5,7 @@ import {
   getPaymentByIdService,
   getPaymentsByBookingIdService,
   processMpesaPaymentService,
+  processMpesaCallbackService,
   updatePaymentStatusService,
   getPaymentsByUserIdService,
   initializePaystackPaymentService,
@@ -59,18 +60,22 @@ export const createNewPayment = async (c: Context) => {
       booking_id: number,
       amount: number,
       payment_method: string,
-      transaction_id: string
+      transaction_id?: string,
+      transaction_reference?: string,
+      payment_status?: string
     }
+    const transactionId = body.transaction_id || body.transaction_reference || `PAY-${Date.now()}`
     const result = await createNewPaymentService(
       body.booking_id,
       body.amount,
       body.payment_method,
-      body.transaction_id
+      transactionId,
+      body.payment_status || 'pending'
     )
     if (!result.success) {
       return c.json({ error: result.message }, 400)
     }
-    return c.json({ message: result.message, payment_id: result.payment_id, booking_id: body.booking_id, transaction_id: body.transaction_id }, 201)
+    return c.json({ message: result.message, payment_id: result.payment_id, booking_id: body.booking_id, transaction_id: transactionId }, 201)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: "Couldn't Create payment" }, 500)
@@ -99,22 +104,36 @@ export const processMpesaPayment = async (c: Context) => {
       amount: number,
       phone_number: string
     }
-    const transaction_id = await processMpesaPaymentService(
+    const mpesaResult = await processMpesaPaymentService(
       body.booking_id,
       body.amount,
       body.phone_number
     )
-    if (transaction_id === 'Failed to process payment') {
-      return c.json({ error: 'Failed to process M-Pesa payment' }, 400)
+    if (!mpesaResult.success) {
+      return c.json({ error: mpesaResult.message || 'Failed to process M-Pesa payment' }, 400)
     }
     return c.json({
-      message: 'M-Pesa payment processed successfully',
-      transaction_id,
-      booking_id: body.booking_id
+      message: mpesaResult.message,
+      transaction_id: mpesaResult.transaction_id,
+      checkout_request_id: mpesaResult.checkout_request_id,
+      merchant_request_id: mpesaResult.merchant_request_id,
+      booking_id: body.booking_id,
+      status: 'pending'
     }, 201)
   } catch (error) {
     console.error('Error:', error)
     return c.json({ error: "Couldn't process M-Pesa payment" }, 500)
+  }
+}
+
+export const mpesaCallback = async (c: Context) => {
+  try {
+    const body = await c.req.json()
+    const result = await processMpesaCallbackService(body)
+    return c.json({ success: result.success, message: result.message }, 200)
+  } catch (error) {
+    console.error('M-Pesa callback error:', error)
+    return c.json({ success: false, message: 'Failed to process M-Pesa callback' }, 200)
   }
 }
 
